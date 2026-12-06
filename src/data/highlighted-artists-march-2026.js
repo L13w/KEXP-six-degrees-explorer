@@ -1,10 +1,10 @@
-// Highlighted artist for each show during Six Degrees Week 2026.
+// Highlighted artist for each show during KEXP Six Degrees Week — March 2026.
 // Source: https://www.kexp.org/sixdegrees/2026-six-degrees-week/
 //
 // Keyed by filename prefix (date_time-Show-Name) to match show data.
 // Variety Mix shows are matched by date+time since the program name repeats.
 
-const HIGHLIGHTED_ARTISTS = {
+export const HIGHLIGHTED_ARTISTS_MARCH_2026 = {
   // Friday, March 20
   '2026-03-20_08-00-00-Variety-Mix': null, // pre-Six Degrees
   '2026-03-20_12-00-00-Early': null, // duplicate
@@ -97,7 +97,3 @@ const HIGHLIGHTED_ARTISTS = {
   '2026-03-28_02-00-00-The-Continent': null,
   '2026-03-28_05-00-00-Street-Sounds': null,
 };
-
-export function getHighlightedArtist(filename) {
-  return HIGHLIGHTED_ARTISTS[filename] || null;
-}

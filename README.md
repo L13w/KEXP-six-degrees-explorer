@@ -1,6 +1,6 @@
 # KEXP Six Degrees Week Music Explorer
 
-A web player for [KEXP](https://kexp.org)'s **Six Degrees Week** (March 20-27, 2026) with synced playlists and DJ commentary. Every song connected to the last, 24 hours a day, 7 days.
+A web player for [KEXP](https://kexp.org)'s **Six Degrees Week** with synced playlists and DJ commentary. Every song connected to the last, 24 hours a day, 7 days.
 
 Six Degrees Week is a marathon event where every DJ on KEXP links every song to the one before it — by artist, genre, theme, sample, or any creative connection — across the entire week without a break. The DJ comments in the playlist explain each connection.
 
@@ -8,7 +8,9 @@ Six Degrees Week is a marathon event where every DJ on KEXP links every song to 
 
 **[https://l13w.github.io/KEXP-six-degrees-explorer/](https://l13w.github.io/KEXP-six-degrees-explorer/)**
 
-Audio streams directly from KEXP's public archive. Playlist data (track listings, DJ commentary, album art) is baked into the app. No downloads, no setup — just open the URL in your browser.
+The site shows the current Six Degrees Week — December 7–11, 2026, weekdays 5am–7pm PT. Past events are preserved as archives: track listings and DJ commentary stay, but audio does not (KEXP's streaming archive is 14-day rolling). The March 2026 archive is reachable from the header link, or directly at `#/archive/march-2026`.
+
+Audio streams directly from KEXP's public archive during the live week. Playlist data (track listings, DJ commentary, album art) is baked into the app. No downloads, no setup — just open the URL in your browser.
 
 ## How It Works
 
@@ -32,10 +34,19 @@ Open `http://localhost:5173` in your browser.
 ### Building for deployment
 
 ```bash
-npm run build:web
+npm run build
 ```
 
-This generates the `dist/` directory, which can be deployed to any static hosting (GitHub Pages, Netlify, Vercel, etc.).
+This generates the `dist/` directory, which can be deployed to any static hosting (GitHub Pages, Netlify, Vercel, etc.). The committed `src/data/shows-data-<event>.json` files are what ship — the GitHub Pages workflow does not re-run the data pipeline.
+
+### Rebuilding show data for the current event
+
+```bash
+npm run build:data                         # defaults to december-2026
+npm run build:data -- --event march-2026   # or any other event
+```
+
+This reads local KEXP show JSONs (`~/Music/KEXP/all-shows/`), filters to that event's window, resolves streaming URLs, and writes the baked file at `src/data/shows-data-<event>.json`. Commit and push to deploy.
 
 ## Tech Stack
 

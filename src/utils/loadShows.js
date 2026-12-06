@@ -1,8 +1,4 @@
-import { getHighlightedArtist } from '../data/highlighted-artists';
-
-// Six Degrees Week: The Continent (Fri Mar 20, 7pm PT) through Drive Time (Fri Mar 27, 4:03pm PT)
-const SIX_DEGREES_START = new Date('2026-03-20T19:00:00-07:00');
-const SIX_DEGREES_END = new Date('2026-03-27T16:04:00-07:00'); // just after Drive Time start
+import { getEvent, getHighlightedArtist } from '../data/events';
 
 function getDayKey(date) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -76,7 +72,11 @@ function normalizeItem(item) {
   };
 }
 
-export async function loadShows() {
+export async function loadShows(eventSlug) {
+  const event = getEvent(eventSlug);
+  const start = new Date(event.start);
+  const end = new Date(event.end);
+
   let rawItems;
 
   if (window.electronAPI) {
@@ -84,16 +84,16 @@ export async function loadShows() {
     const result = await window.electronAPI.scanShows();
     if (result.error) {
       console.error(result.error);
-      return { shows: [], dayGroups: [], error: result.error };
+      return { shows: [], dayGroups: [], event, error: result.error };
     }
     rawItems = result.shows;
   } else {
-    // Web mode — load baked data
+    // Web mode — load this event's baked data
     try {
-      const mod = await import('../data/shows-data.json');
+      const mod = await event.dataModule();
       rawItems = mod.default || mod;
     } catch {
-      return { shows: [], dayGroups: [], error: 'Show data not found. Run: npm run build:data' };
+      return { shows: [], dayGroups: [], event, error: 'Show data not found. Run: npm run build:data' };
     }
   }
 
@@ -104,8 +104,8 @@ export async function loadShows() {
     const item = normalizeItem(raw);
     const startTime = new Date(item.startTimeStr);
 
-    // Filter to Six Degrees date range
-    if (startTime < SIX_DEGREES_START || startTime >= SIX_DEGREES_END) continue;
+    // Filter to this event's date range
+    if (startTime < start || startTime >= end) continue;
 
     // Deduplicate by start_time + program_name
     const dedupeKey = startTime.toISOString() + '|' + item.programName;
@@ -144,11 +144,11 @@ export async function loadShows() {
       hostImage: item.hostImage,
       programImage: item.programImage,
       tracks,
-      hasMP3: item.hasMP3,
-      mp3Path: item.mp3Path,
+      hasMP3: event.audioAvailable && item.hasMP3,
+      mp3Path: event.audioAvailable ? item.mp3Path : '',
       displayTime: formatTime(startTime),
       dayKey: getDayKey(startTime),
-      highlightedArtist: getHighlightedArtist(item.filename),
+      highlightedArtist: getHighlightedArtist(event, item.filename),
     });
   }
 
@@ -188,5 +188,5 @@ export async function loadShows() {
     dayMap.get(show.dayKey).shows.push(show);
   }
 
-  return { shows, dayGroups: Array.from(dayMap.values()) };
+  return { shows, dayGroups: Array.from(dayMap.values()), event };
 }

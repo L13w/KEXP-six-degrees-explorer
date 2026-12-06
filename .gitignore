@@ -2,4 +2,7 @@ node_modules/
 dist/
 release/
 README-full.md
+# Local-only files (not part of the public site)
+KEXP.bat
 kexp-download-all.py
+*.py

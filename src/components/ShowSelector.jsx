@@ -1,20 +1,39 @@
 import ShowCard from './ShowCard';
+import { EVENTS, CURRENT_EVENT_SLUG } from '../data/events';
 
-export default function ShowSelector({ dayGroups, onSelectShow }) {
+export default function ShowSelector({ event, dayGroups, onSelectShow, onSwitchEvent }) {
   let globalCardIndex = 0;
+  const isCurrent = event.slug === CURRENT_EVENT_SLUG;
+  const hasShows = dayGroups.length > 0;
+
+  // Link to the OTHER event (archive from current; back to current from archive).
+  const otherSlug = isCurrent ? 'march-2026' : CURRENT_EVENT_SLUG;
+  const other = EVENTS[otherSlug];
 
   return (
     <div className="show-selector">
       <div className="selector-top-links">
         <a
           className="selector-top-link"
-          href="https://www.kexp.org/sixdegrees/2026-six-degrees-week/"
+          href={event.kexpPageUrl}
           target="_blank"
           rel="noopener noreferrer"
         >
           About KEXP's Six Degrees Week
         </a>
         <span className="selector-top-divider">/</span>
+        {other && (
+          <>
+            <a
+              className="selector-top-link"
+              href="#"
+              onClick={(e) => { e.preventDefault(); onSwitchEvent(otherSlug); }}
+            >
+              {isCurrent ? 'March 2026 archive' : 'Back to current event'}
+            </a>
+            <span className="selector-top-divider">/</span>
+          </>
+        )}
         <a
           className="selector-top-link"
           href="https://github.com/L13w/KEXP-six-degrees-explorer"
@@ -30,9 +49,30 @@ export default function ShowSelector({ dayGroups, onSelectShow }) {
         <h1 className="selector-title">KEXP Six Degrees Week Music Explorer</h1>
         <hr className="selector-rule" />
         <p className="selector-subtitle">
-          March 20–27, 2026 · Every song connected to the last · 24 hours a day · 7 days
+          {event.dateLabel} · {event.tagline}
+          {!event.audioAvailable && (
+            <> · <em>Archive — playlists only, audio no longer available</em></>
+          )}
         </p>
       </div>
+
+      {!hasShows && (
+        <div className="empty-event-state">
+          <div className="empty-event-headline">Shows arriving soon.</div>
+          <div className="empty-event-detail">
+            KEXP's {event.dateLabel} Six Degrees Week hasn't started yet. Check back after the broadcast begins — shows will appear here as they air.
+          </div>
+          {other && (
+            <div className="empty-event-detail">
+              In the meantime, browse the{' '}
+              <a href="#" onClick={(e) => { e.preventDefault(); onSwitchEvent(otherSlug); }}>
+                {other.dateLabel} archive
+              </a>{' '}
+              — playlists and DJ commentary from every show that week.
+            </div>
+          )}
+        </div>
+      )}
 
       {dayGroups.map(day => (
         <div className="day-group" key={day.key}>

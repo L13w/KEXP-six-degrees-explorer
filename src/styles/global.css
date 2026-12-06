@@ -203,6 +203,43 @@ body::after {
   letter-spacing: 0.02em;
 }
 
+.selector-subtitle em {
+  color: var(--gold-dim, var(--text-secondary));
+  font-style: italic;
+}
+
+/* Empty-event state (shown when the current event hasn't produced shows yet) */
+.empty-event-state {
+  margin: 40px auto 56px;
+  max-width: 640px;
+  padding: 32px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.empty-event-headline {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+}
+
+.empty-event-detail {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-top: 10px;
+}
+
+.empty-event-detail a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Day Groups */
 .day-group {
   margin-bottom: 48px;
