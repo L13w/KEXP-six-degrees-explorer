@@ -19,7 +19,7 @@ export default function ShowSelector({ event, dayGroups, onSelectShow, onSwitchE
           target="_blank"
           rel="noopener noreferrer"
         >
-          About KEXP's Six Degrees Week
+          {event.kexpPageLabel}
         </a>
         <span className="selector-top-divider">/</span>
         {other && (

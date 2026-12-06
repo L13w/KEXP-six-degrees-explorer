@@ -21,6 +21,7 @@ export const EVENTS = {
     highlightedArtists: HIGHLIGHTED_ARTISTS_DECEMBER_2026,
     audioAvailable: true,
     kexpPageUrl: 'https://www.kexp.org/events/kexp-events/6-degrees-week-returns/',
+    kexpPageLabel: "About KEXP's December Six Degrees Week",
   },
   'march-2026': {
     slug: 'march-2026',
@@ -33,6 +34,7 @@ export const EVENTS = {
     highlightedArtists: HIGHLIGHTED_ARTISTS_MARCH_2026,
     audioAvailable: false,
     kexpPageUrl: 'https://www.kexp.org/sixdegrees/2026-six-degrees-week/',
+    kexpPageLabel: "About KEXP's March Six Degrees Week",
   },
 };
 
