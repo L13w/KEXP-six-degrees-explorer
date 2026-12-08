@@ -98,7 +98,7 @@ export async function loadShows(eventSlug) {
   }
 
   const shows = [];
-  const seen = new Set();
+  const indexByKey = new Map();
 
   for (const raw of rawItems) {
     const item = normalizeItem(raw);
@@ -107,10 +107,21 @@ export async function loadShows(eventSlug) {
     // Filter to this event's date range
     if (startTime < start || startTime >= end) continue;
 
-    // Deduplicate by start_time + program_name
-    const dedupeKey = startTime.toISOString() + '|' + item.programName;
-    if (seen.has(dedupeKey)) continue;
-    seen.add(dedupeKey);
+    // Deduplicate by start_time + hosts. The KEXP API sometimes returns the
+    // same airing under two program names from different locations (e.g.
+    // both "Early" and "The Morning Show" for the 7:01 AM slot with the
+    // same hosts and the same tracks). Prefer whichever entry has a non-
+    // empty tagline — that's the one with the correct show metadata.
+    const hostsKey = [...(item.hosts || [])].sort().join(',');
+    const dedupeKey = startTime.toISOString() + '|' + hostsKey;
+    const existingIdx = indexByKey.get(dedupeKey);
+    if (existingIdx !== undefined) {
+      const existing = shows[existingIdx];
+      const prevTagline = (existing.tagline || '').trim();
+      const currTagline = (item.tagline || '').trim();
+      if (!(currTagline && !prevTagline)) continue;
+      // fall through to rebuild and replace
+    }
 
     // Adjust track offsets: offset_seconds is relative to show start_time,
     // but the MP3 archive starts at mp3_start_time (earlier).
@@ -133,7 +144,7 @@ export async function loadShows(eventSlug) {
         };
       });
 
-    shows.push({
+    const showObj = {
       filename: item.filename,
       programName: item.programName,
       programTags: item.programTags,
@@ -149,7 +160,13 @@ export async function loadShows(eventSlug) {
       displayTime: formatTime(startTime),
       dayKey: getDayKey(startTime),
       highlightedArtist: getHighlightedArtist(event, item.filename),
-    });
+    };
+    if (existingIdx !== undefined) {
+      shows[existingIdx] = showObj;
+    } else {
+      indexByKey.set(dedupeKey, shows.length);
+      shows.push(showObj);
+    }
   }
 
   // Merge split shows: same program name, same hosts, start times within 3
