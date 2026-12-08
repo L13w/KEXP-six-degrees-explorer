@@ -65,26 +65,42 @@ export default function useAudioPlayer() {
     };
   }, []);
 
-  const load = useCallback((mp3Path) => {
+  // KEXP archive MP3s include ~10–15 min of the previous show before the
+  // show actually starts, so initial playback must seek to startOffset
+  // (= showStart − mp3Start). currentTime can't be set reliably until the
+  // metadata has loaded, so seek on `loadedmetadata` if it's not ready yet.
+  const seekAfterLoad = (audio, offset) => {
+    if (!offset || offset <= 0) return;
+    const doSeek = () => {
+      try { audio.currentTime = offset; } catch {}
+      audio.removeEventListener('loadedmetadata', doSeek);
+    };
+    if (audio.readyState >= 1) doSeek();
+    else audio.addEventListener('loadedmetadata', doSeek);
+  };
+
+  const load = useCallback((mp3Path, startOffset = 0) => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.pause();
     audio.src = mp3Path;
     setSrc(mp3Path);
-    setCurrentTime(0);
+    setCurrentTime(startOffset || 0);
     setDuration(0);
     audio.load();
+    seekAfterLoad(audio, startOffset);
   }, []);
 
-  const loadAndPlay = useCallback((mp3Path) => {
+  const loadAndPlay = useCallback((mp3Path, startOffset = 0) => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.pause();
     audio.src = mp3Path;
     setSrc(mp3Path);
-    setCurrentTime(0);
+    setCurrentTime(startOffset || 0);
     setDuration(0);
     audio.load();
+    seekAfterLoad(audio, startOffset);
     audio.play().catch(() => {});
   }, []);
 

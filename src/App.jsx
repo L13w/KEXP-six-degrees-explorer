@@ -77,7 +77,7 @@ export default function App() {
           setCurrentShowIndex(idx);
           setView('player');
           const s = result.shows[idx];
-          if (s.hasMP3 && s.mp3Path) audio.load(s.mp3Path);
+          if (s.hasMP3 && s.mp3Path) audio.load(s.mp3Path, s.showStartOffset);
         }
       }
 
@@ -111,7 +111,7 @@ export default function App() {
     if (i !== currentShowIndex) {
       setCurrentShowIndex(i);
       if (shows[i].hasMP3 && shows[i].mp3Path) {
-        audio.loadAndPlay(shows[i].mp3Path);
+        audio.loadAndPlay(shows[i].mp3Path, shows[i].showStartOffset);
       }
     }
 
@@ -140,7 +140,7 @@ export default function App() {
       setTimeout(() => {
         setTransition(null);
         if (nextShow.hasMP3 && nextShow.mp3Path) {
-          audio.loadAndPlay(nextShow.mp3Path);
+          audio.loadAndPlay(nextShow.mp3Path, nextShow.showStartOffset);
         }
       }, 3000);
       return nextShow;

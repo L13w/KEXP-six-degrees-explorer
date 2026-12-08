@@ -157,6 +157,7 @@ export async function loadShows(eventSlug) {
       tracks,
       hasMP3: event.audioAvailable && item.hasMP3,
       mp3Path: event.audioAvailable ? item.mp3Path : '',
+      showStartOffset: Math.max(0, deltaSeconds),
       displayTime: formatTime(startTime),
       dayKey: getDayKey(startTime),
       highlightedArtist: getHighlightedArtist(event, item.filename),
