@@ -2,17 +2,19 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-const DEFAULT_DATA_DIR = path.join(require('os').homedir(), 'Music', 'KEXP', 'all-shows');
+const KEXP_DIR = path.join(require('os').homedir(), 'Music', 'KEXP');
+// Current downloads live in ~/Music/KEXP; the March 2026 archive lives in all-shows.
+const DEFAULT_DATA_DIRS = [KEXP_DIR, path.join(KEXP_DIR, 'all-shows')];
 
-function getDataDir() {
+function getDataDirs() {
   const configPath = path.join(app.getPath('userData'), 'config.json');
   try {
     const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
     if (config.dataDir && fs.existsSync(config.dataDir)) {
-      return config.dataDir;
+      return [config.dataDir];
     }
   } catch {}
-  return DEFAULT_DATA_DIR;
+  return DEFAULT_DATA_DIRS.filter(d => fs.existsSync(d));
 }
 
 function createWindow() {
@@ -44,36 +46,42 @@ function createWindow() {
 
 app.whenReady().then(() => {
   ipcMain.handle('scan-shows', async () => {
-    const dataDir = getDataDir();
-    if (!fs.existsSync(dataDir)) {
-      return { error: 'Data directory not found: ' + dataDir, shows: [] };
+    const dataDirs = getDataDirs();
+    if (dataDirs.length === 0) {
+      return { error: 'Data directory not found: ' + DEFAULT_DATA_DIRS.join(', '), shows: [] };
     }
 
-    const files = fs.readdirSync(dataDir);
-    const jsonFiles = files.filter(f => f.endsWith('.json'));
-    const mp3Files = new Set(files.filter(f => f.endsWith('.mp3')));
-
     const shows = [];
-    for (const jsonFile of jsonFiles) {
-      try {
-        const jsonPath = path.join(dataDir, jsonFile);
-        const raw = fs.readFileSync(jsonPath, 'utf-8');
-        const data = JSON.parse(raw);
-        const baseName = jsonFile.replace('.json', '');
-        const mp3File = baseName + '.mp3';
+    const seen = new Set();
+    for (const dataDir of dataDirs) {
+      const files = fs.readdirSync(dataDir);
+      const jsonFiles = files.filter(f => f.endsWith('.json'));
+      const mp3Files = new Set(files.filter(f => f.endsWith('.mp3')));
 
-        shows.push({
-          filename: baseName,
-          json: data,
-          hasMP3: mp3Files.has(mp3File),
-          mp3Path: 'file:///' + path.join(dataDir, mp3File).replace(/\\/g, '/'),
-        });
-      } catch (err) {
-        console.error('Error reading', jsonFile, err.message);
+      for (const jsonFile of jsonFiles) {
+        // Same file in both folders: first folder wins.
+        if (seen.has(jsonFile)) continue;
+        seen.add(jsonFile);
+        try {
+          const jsonPath = path.join(dataDir, jsonFile);
+          const raw = fs.readFileSync(jsonPath, 'utf-8');
+          const data = JSON.parse(raw);
+          const baseName = jsonFile.replace('.json', '');
+          const mp3File = baseName + '.mp3';
+
+          shows.push({
+            filename: baseName,
+            json: data,
+            hasMP3: mp3Files.has(mp3File),
+            mp3Path: 'file:///' + path.join(dataDir, mp3File).replace(/\\/g, '/'),
+          });
+        } catch (err) {
+          console.error('Error reading', jsonFile, err.message);
+        }
       }
     }
 
-    return { shows, dataDir };
+    return { shows, dataDir: dataDirs.join(';') };
   });
 
   createWindow();
