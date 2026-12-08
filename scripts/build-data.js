@@ -16,7 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const DATA_DIR = path.join(require('os').homedir(), 'Music', 'KEXP', 'all-shows');
+// Current downloads land in ~/Music/KEXP (the parent); the all-shows subfolder
+// now only holds the March 2026 archive, which is already baked into
+// src/data/shows-data-march-2026.json and does not need rebuilding.
+const DATA_DIR = path.join(require('os').homedir(), 'Music', 'KEXP');
 
 const EVENTS = {
   'december-2026': {
