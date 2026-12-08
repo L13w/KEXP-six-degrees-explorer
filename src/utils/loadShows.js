@@ -152,16 +152,24 @@ export async function loadShows(eventSlug) {
     });
   }
 
-  // Merge split shows: same program name, start times within 3 hours.
-  // Some shows span two archive blocks (e.g., Street Sounds has a 1-track
-  // block and an 18-track block). Merge tracks into the earlier show.
+  // Merge split shows: same program name, same hosts, start times within 3
+  // hours. "Same hosts" is what distinguishes one show split across a KEXP
+  // archive block boundary (Street Sounds's 1-track + 18-track blocks, etc.)
+  // from two consecutive airings of the same program by different DJs.
   shows.sort((a, b) => a.startTime - b.startTime);
   const THREE_HOURS = 3 * 60 * 60 * 1000;
+  const sameHosts = (a, b) => {
+    if (a.hosts.length !== b.hosts.length) return false;
+    const as = [...a.hosts].sort();
+    const bs = [...b.hosts].sort();
+    return as.every((h, i) => h === bs[i]);
+  };
   for (let i = shows.length - 1; i > 0; i--) {
     const curr = shows[i];
     const prev = shows[i - 1];
     if (
       curr.programName === prev.programName &&
+      sameHosts(curr, prev) &&
       curr.startTime - prev.startTime < THREE_HOURS
     ) {
       // Merge curr's tracks into prev, skip duplicates by airdate
