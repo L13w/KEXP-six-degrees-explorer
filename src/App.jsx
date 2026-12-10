@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { loadShows } from './utils/loadShows';
+import { createDelayedAction } from './utils/audioControl';
 import { CURRENT_EVENT_SLUG, EVENTS } from './data/events';
 import useAudioPlayer from './hooks/useAudioPlayer';
 import ShowSelector from './components/ShowSelector';
@@ -43,6 +44,8 @@ function pushHash(eventSlug, showFilename) {
   window.history.pushState(null, '', url);
 }
 
+const ADVANCE_DELAY_MS = 3000;
+
 export default function App() {
   const [{ eventSlug }, setRoute] = useState(() => parseHash());
   const [shows, setShows] = useState([]);
@@ -54,7 +57,20 @@ export default function App() {
   const [view, setView] = useState('selector');
   const [transition, setTransition] = useState(null);
   const audio = useAudioPlayer();
-  const canSeek = !!window.electronAPI;
+  const { load, loadAndPlay, onEnded } = audio;
+  // KEXP's archive serves byte ranges, so browsers can scrub within a show.
+  // Archive events have no audio, so there is nothing to seek.
+  const canSeek = event?.audioAvailable !== false;
+  // A pending auto-advance. Every show change the listener makes goes through
+  // cancelAdvance, so the overlay and the timer always clear together.
+  const [advance] = useState(createDelayedAction);
+  const cancelAdvance = useCallback(() => {
+    if (!advance.cancel()) return false;
+    setTransition(null);
+    return true;
+  }, [advance]);
+
+  useEffect(() => () => advance.cancel(), [advance]);
 
   // Load (or reload) shows whenever the event slug changes.
   useEffect(() => {
@@ -62,7 +78,8 @@ export default function App() {
     setError(null);
     setCurrentShowIndex(null);
     setView('selector');
-    audio.load(''); // stop any audio from the previous event
+    cancelAdvance();
+    load(''); // stop any audio from the previous event
     loadShows(eventSlug).then(result => {
       if (result.error) setError(result.error);
       setShows(result.shows);
@@ -77,17 +94,18 @@ export default function App() {
           setCurrentShowIndex(idx);
           setView('player');
           const s = result.shows[idx];
-          if (s.hasMP3 && s.mp3Path) audio.load(s.mp3Path, s.showStartOffset);
+          if (s.hasMP3 && s.mp3Path) load(s.mp3Path, s.showStartOffset);
         }
       }
 
       setLoading(false);
     });
-  }, [eventSlug]);
+  }, [eventSlug, load, cancelAdvance]);
 
   // Handle browser back/forward and in-app hash changes.
   useEffect(() => {
     const handlePopState = () => {
+      const advanceWasPending = cancelAdvance();
       const next = parseHash();
       setRoute(prev => (prev.eventSlug === next.eventSlug ? prev : next));
       if (next.showFilename) {
@@ -98,26 +116,32 @@ export default function App() {
           return;
         }
       }
+      // Back to the list: forget the show, so picking it again loads it even
+      // if "Up next" had already moved the index on without loading its audio.
       setView('selector');
+      if (!next.showFilename && advanceWasPending) setCurrentShowIndex(null);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [shows]);
+  }, [shows, cancelAdvance]);
 
   const handleSelectShow = useCallback((show) => {
     const idx = shows.indexOf(show);
     const i = idx >= 0 ? idx : 0;
+    // During "Up next" the index already points at the next show but its
+    // audio isn't loaded yet, so a pick always loads when an advance was pending.
+    const wasAdvancing = cancelAdvance();
 
-    if (i !== currentShowIndex) {
+    if (i !== currentShowIndex || wasAdvancing) {
       setCurrentShowIndex(i);
       if (shows[i].hasMP3 && shows[i].mp3Path) {
-        audio.loadAndPlay(shows[i].mp3Path, shows[i].showStartOffset);
+        loadAndPlay(shows[i].mp3Path, shows[i].showStartOffset);
       }
     }
 
     setView('player');
     pushHash(eventSlug, shows[i].filename);
-  }, [shows, audio, currentShowIndex, eventSlug]);
+  }, [shows, loadAndPlay, currentShowIndex, eventSlug, cancelAdvance]);
 
   const handleBack = useCallback(() => {
     setView('selector');
@@ -137,22 +161,18 @@ export default function App() {
       setCurrentShowIndex(nextIdx);
       pushHash(eventSlug, nextShow.filename);
       setTransition(nextShow);
-      setTimeout(() => {
+      advance.schedule(() => {
         setTransition(null);
         if (nextShow.hasMP3 && nextShow.mp3Path) {
-          audio.loadAndPlay(nextShow.mp3Path, nextShow.showStartOffset);
+          loadAndPlay(nextShow.mp3Path, nextShow.showStartOffset);
         }
-      }, 3000);
+      }, ADVANCE_DELAY_MS);
       return nextShow;
     }
     return null;
-  }, [currentShowIndex, shows, audio, eventSlug]);
+  }, [currentShowIndex, shows, loadAndPlay, eventSlug, advance]);
 
-  useEffect(() => {
-    return audio.onEnded(() => {
-      handleNextShow();
-    });
-  }, [audio.onEnded, handleNextShow]);
+  useEffect(() => onEnded(handleNextShow), [onEnded, handleNextShow]);
 
   const currentShow = currentShowIndex !== null ? shows[currentShowIndex] : null;
   const hasAudio = audio.src !== null;
@@ -196,12 +216,7 @@ export default function App() {
       )}
 
       {hasAudio && currentShow && (
-        <Transport
-          audio={audio}
-          show={currentShow}
-          canSeek={canSeek}
-          onShowClick={view === 'selector' ? () => setView('player') : undefined}
-        />
+        <Transport audio={audio} canSeek={canSeek} />
       )}
 
       {transition && (

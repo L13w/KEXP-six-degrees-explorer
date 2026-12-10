@@ -1,18 +1,24 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { createStartSeek, parseSavedVolume } from '../utils/audioControl';
 
 const VOLUME_STORAGE_KEY = 'six-degrees-volume';
 const DEFAULT_VOLUME = 0.2;
 
+// localStorage can be unavailable or full; volume then just isn't remembered.
 function loadSavedVolume() {
   try {
-    const saved = localStorage.getItem(VOLUME_STORAGE_KEY);
-    if (saved !== null) return parseFloat(saved);
-  } catch {}
-  return DEFAULT_VOLUME;
+    return parseSavedVolume(localStorage.getItem(VOLUME_STORAGE_KEY), DEFAULT_VOLUME);
+  } catch { // prawduct:allow prawduct/broad-except -- storage unavailable: use the default volume
+    return DEFAULT_VOLUME;
+  }
 }
 
 function saveVolume(v) {
-  try { localStorage.setItem(VOLUME_STORAGE_KEY, String(v)); } catch {}
+  try {
+    localStorage.setItem(VOLUME_STORAGE_KEY, String(v));
+  } catch { // prawduct:allow prawduct/broad-except -- storage unavailable or full: volume just isn't remembered
+    /* not remembered */
+  }
 }
 
 export default function useAudioPlayer() {
@@ -20,16 +26,16 @@ export default function useAudioPlayer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const initialVolume = loadSavedVolume();
-  const [volume, setVolumeState] = useState(initialVolume);
+  const [volume, setVolumeState] = useState(loadSavedVolume);
+  const startSeekRef = useRef(null);
   const [src, setSrc] = useState(null);
   const [buffering, setBuffering] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     const audio = new Audio();
-    audio.volume = initialVolume;
     audioRef.current = audio;
+    startSeekRef.current = createStartSeek();
 
     const onTimeUpdate = () => setCurrentTime(audio.currentTime);
     const onDurationChange = () => setDuration(audio.duration || 0);
@@ -53,6 +59,7 @@ export default function useAudioPlayer() {
     audio.addEventListener('error', onError);
 
     return () => {
+      startSeekRef.current.cancel();
       audio.pause();
       audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('durationchange', onDurationChange);
@@ -65,21 +72,12 @@ export default function useAudioPlayer() {
     };
   }, []);
 
-  // KEXP archive MP3s include ~10–15 min of the previous show before the
-  // show actually starts, so initial playback must seek to startOffset
-  // (= showStart − mp3Start). currentTime can't be set reliably until the
-  // metadata has loaded, so seek on `loadedmetadata` if it's not ready yet.
-  const seekAfterLoad = (audio, offset) => {
-    if (!offset || offset <= 0) return;
-    const doSeek = () => {
-      try { audio.currentTime = offset; } catch {}
-      audio.removeEventListener('loadedmetadata', doSeek);
-    };
-    if (audio.readyState >= 1) doSeek();
-    else audio.addEventListener('loadedmetadata', doSeek);
-  };
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume;
+  }, [volume]);
 
-  const load = useCallback((mp3Path, startOffset = 0) => {
+  // Start a show at startOffset (KEXP archives begin before the show does).
+  const start = useCallback((mp3Path, startOffset, autoplay) => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.pause();
@@ -88,21 +86,12 @@ export default function useAudioPlayer() {
     setCurrentTime(startOffset || 0);
     setDuration(0);
     audio.load();
-    seekAfterLoad(audio, startOffset);
+    startSeekRef.current.request(audio, startOffset);
+    if (autoplay) audio.play().catch(() => {});
   }, []);
 
-  const loadAndPlay = useCallback((mp3Path, startOffset = 0) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.pause();
-    audio.src = mp3Path;
-    setSrc(mp3Path);
-    setCurrentTime(startOffset || 0);
-    setDuration(0);
-    audio.load();
-    seekAfterLoad(audio, startOffset);
-    audio.play().catch(() => {});
-  }, []);
+  const load = useCallback((mp3Path, startOffset = 0) => start(mp3Path, startOffset, false), [start]);
+  const loadAndPlay = useCallback((mp3Path, startOffset = 0) => start(mp3Path, startOffset, true), [start]);
 
   const play = useCallback(() => {
     audioRef.current?.play().catch(() => {});
@@ -120,18 +109,15 @@ export default function useAudioPlayer() {
   const seek = useCallback((seconds) => {
     const audio = audioRef.current;
     if (audio) {
+      startSeekRef.current.cancel();   // the listener's position beats a pending start seek
       audio.currentTime = seconds;
       setCurrentTime(seconds);
     }
   }, []);
 
   const setVolume = useCallback((v) => {
-    const audio = audioRef.current;
-    if (audio) {
-      audio.volume = v;
-      setVolumeState(v);
-      saveVolume(v);
-    }
+    setVolumeState(v);
+    saveVolume(v);
   }, []);
 
   const onEnded = useCallback((callback) => {
