@@ -61,6 +61,9 @@ export default function App() {
   // KEXP's archive serves byte ranges, so browsers can scrub within a show.
   // Archive events have no audio, so there is nothing to seek.
   const canSeek = event?.audioAvailable !== false;
+  // Clicking a song to jump straight to it is for the owner's desktop build
+  // only; on the public site listeners scrub within the show instead.
+  const canJumpToTrack = canSeek && !!window.electronAPI;
   // A pending auto-advance. Every show change the listener makes goes through
   // cancelAdvance, so the overlay and the timer always clear together.
   const [advance] = useState(createDelayedAction);
@@ -210,7 +213,7 @@ export default function App() {
             show={currentShow}
             audio={audio}
             onBack={handleBack}
-            canSeek={canSeek}
+            canSeek={canJumpToTrack}
           />
         </div>
       )}
