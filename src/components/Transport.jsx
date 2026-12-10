@@ -9,7 +9,7 @@ function formatTime(seconds) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export default function Transport({ audio, show, canSeek = true, onShowClick }) {
+export default function Transport({ audio, canSeek = true }) {
   const handleSeek = useCallback((e) => {
     audio.seek(Number(e.target.value));
   }, [audio]);
