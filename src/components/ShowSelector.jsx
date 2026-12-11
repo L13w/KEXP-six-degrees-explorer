@@ -1,6 +1,8 @@
 import ShowCard from './ShowCard';
 import { EVENTS, CURRENT_EVENT_SLUG } from '../data/events';
 
+import { canOpenShow } from '../utils/showAccess';
+
 export default function ShowSelector({ event, dayGroups, onSelectShow, onSwitchEvent }) {
   let globalCardIndex = 0;
   const isCurrent = event.slug === CURRENT_EVENT_SLUG;
@@ -83,12 +85,14 @@ export default function ShowSelector({ event, dayGroups, onSelectShow, onSwitchE
           <div className="card-grid">
             {day.shows.map(show => {
               const idx = globalCardIndex++;
+              const openable = canOpenShow(show, event);
               return (
                 <ShowCard
                   key={show.filename}
                   show={show}
+                  openable={openable}
                   animDelay={idx * 0.04}
-                  onClick={() => show.hasMP3 && onSelectShow(show)}
+                  onClick={() => openable && onSelectShow(show)}
                 />
               );
             })}

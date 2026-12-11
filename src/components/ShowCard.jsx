@@ -1,13 +1,13 @@
 import { useState } from 'react';
 
-export default function ShowCard({ show, animDelay, onClick }) {
+export default function ShowCard({ show, openable, animDelay, onClick }) {
   const [imgError, setImgError] = useState(false);
   const imageSrc = !imgError && (show.hostImage || show.programImage);
   const tags = show.programTags ? show.programTags.split(',').map(t => t.trim()).filter(Boolean) : [];
 
   return (
     <div
-      className={`show-card ${!show.hasMP3 ? 'unavailable' : ''}`}
+      className={`show-card ${!openable ? 'unavailable' : ''}`}
       style={{ animationDelay: `${animDelay}s` }}
       onClick={onClick}
     >
@@ -49,7 +49,7 @@ export default function ShowCard({ show, animDelay, onClick }) {
       )}
 
       {!show.hasMP3 && (
-        <div className="card-unavailable-badge">Audio unavailable</div>
+        <div className="card-unavailable-badge">{openable ? 'Playlist only' : 'Audio unavailable'}</div>
       )}
     </div>
   );

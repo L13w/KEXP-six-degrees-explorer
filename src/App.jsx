@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { loadShows } from './utils/loadShows';
 import { createDelayedAction } from './utils/audioControl';
+import { hasLoadedAudio } from './utils/showAccess';
 import { CURRENT_EVENT_SLUG, EVENTS } from './data/events';
 import useAudioPlayer from './hooks/useAudioPlayer';
 import ShowSelector from './components/ShowSelector';
@@ -178,7 +179,7 @@ export default function App() {
   useEffect(() => onEnded(handleNextShow), [onEnded, handleNextShow]);
 
   const currentShow = currentShowIndex !== null ? shows[currentShowIndex] : null;
-  const hasAudio = audio.src !== null;
+  const hasAudio = hasLoadedAudio(audio.src);
 
   if (loading) {
     return (
