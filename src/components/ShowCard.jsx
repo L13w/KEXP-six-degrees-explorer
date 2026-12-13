@@ -28,7 +28,18 @@ export default function ShowCard({ show, openable, animDelay, onClick }) {
           </div>
         )}
         <div className="card-info">
-          <div className="card-program-name">{show.programName}</div>
+          {/* A real button gives keyboard users focus and Enter/Space; its click
+              bubbles to the card's own handler, so mouse and keyboard open the same way. */}
+          <div className="card-program-name">
+            <button
+              type="button"
+              className="card-open"
+              disabled={!openable}
+              aria-label={`Open ${show.programName}, ${show.displayTime}`}
+            >
+              {show.programName}
+            </button>
+          </div>
           <div className="card-hosts">{show.hosts.join(', ') || 'Unknown Host'}</div>
           <div className="card-time">{show.displayTime}</div>
         </div>
