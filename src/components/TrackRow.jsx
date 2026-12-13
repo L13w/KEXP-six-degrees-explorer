@@ -1,30 +1,17 @@
 import { useState } from 'react';
-
-function linkifyText(text) {
-  if (!text) return '';
-  const urlRegex = /(https?:\/\/[^\s<]+)/g;
-  const parts = text.split(urlRegex);
-  return parts.map((part) => {
-    if (urlRegex.test(part)) {
-      urlRegex.lastIndex = 0;
-      return `<a href="${part}" target="_blank" rel="noopener noreferrer">${part}</a>`;
-    }
-    urlRegex.lastIndex = 0;
-    return part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }).join('');
-}
+import CommentText from './CommentText.js';
 
 export default function TrackRow({ track, index, isActive, onClick, canSeek = true }) {
   const [imgError, setImgError] = useState(false);
   const artUrl = !imgError && (track.image_uri || track.thumbnail_uri || '');
   const comment = track.comment || '';
-  const commentHtml = linkifyText(comment);
   const labels = track.labels?.filter(Boolean).join(', ') || '';
 
   return (
     <div
       className={`track-row ${isActive ? 'active' : ''} ${!canSeek ? 'no-seek' : ''}`}
       data-track-index={index}
+      aria-current={isActive ? 'true' : undefined}
       onClick={onClick}
     >
       {/* Left: artwork */}
@@ -45,7 +32,14 @@ export default function TrackRow({ track, index, isActive, onClick, canSeek = tr
       {/* Center: song info */}
       <div className="track-center">
         <div className="track-airtime">{track.offset_display}</div>
-        <div className="track-song">{track.song || 'Unknown'}</div>
+        <div className="track-song">
+          {canSeek && onClick ? (
+            // Keyboard route to the row's seek: the click bubbles to the row's handler.
+            <button type="button" className="track-seek" aria-label={`Play from ${track.song || 'Unknown'} by ${track.artist || 'Unknown Artist'}`}>
+              {track.song || 'Unknown'}
+            </button>
+          ) : (track.song || 'Unknown')}
+        </div>
         <div className="track-artist">{track.artist || 'Unknown Artist'}</div>
         {track.album && (
           <div className="track-album-line">
@@ -65,10 +59,9 @@ export default function TrackRow({ track, index, isActive, onClick, canSeek = tr
       {/* Right: DJ comment */}
       <div className="track-comment-col">
         {comment ? (
-          <div
-            className="track-comment-text"
-            dangerouslySetInnerHTML={{ __html: commentHtml }}
-          />
+          <div className="track-comment-text">
+            <CommentText text={comment} />
+          </div>
         ) : null}
       </div>
     </div>

@@ -1189,3 +1189,17 @@ body::after {
     height: 36px;
   }
 }
+
+/* Card titles and song names are real buttons for keyboard users, styled as the
+   text they replace; focus shows on the whole card or row. */
+.card-open,
+.track-seek {
+  all: unset;
+  cursor: inherit;
+}
+
+.show-card:has(.card-open:focus-visible),
+.track-row:has(.track-seek:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
